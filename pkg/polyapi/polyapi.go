@@ -36,18 +36,18 @@ func NewPolyapi() *Polyapi {
 		// We may need to add this in the future if we get throttled.
 
 		// Data API
-		// 1,000 req / 10s
-		dataGeneralLimiter: rate.NewLimiter(rate.Limit(100), 1000),
+		// General: 1,000 req / 10s
+		dataGeneralLimiter: rate.NewLimiter(rate.Limit(90), 100),
 
-		// 150 req / 10s
-		dataClosedPositionsLimiter: rate.NewLimiter(rate.Limit(15), 150),
+		// /closed-positions: 150 req / 10s
+		dataClosedPositionsLimiter: rate.NewLimiter(rate.Limit(13), 20),
 
 		// Gamma API
-		// 4,000 req / 10s
-		gammaGeneralLimiter: rate.NewLimiter(rate.Limit(400), 4000),
+		// General: 4,000 req / 10s
+		gammaGeneralLimiter: rate.NewLimiter(rate.Limit(350), 500),
 
-		// 300 req / 10s
-		gammaMarketsLimiter: rate.NewLimiter(rate.Limit(30), 300),
+		// /markets: 300 req / 10s
+		gammaMarketsLimiter: rate.NewLimiter(rate.Limit(25), 50),
 	}
 }
 
