@@ -1,9 +1,5 @@
 package polyapi
 
-import (
-	"time"
-)
-
 // TokenHolders as returned by the Data API (https://data-api.polymarket.com/holders?limit=20&minBalance=1&market=0xfc613d67a16f3a9a10b63baa0f48cee855d49310b33643112e43f769d68b80a5)
 type TokenHolderGroup struct {
 	Token   string   `json:"token"`
@@ -46,23 +42,23 @@ type Market struct {
 
 // ClosedPosition as returned by the Data API (https://data-api.polymarket.com/closed-positions?limit=10&sortBy=REALIZEDPNL&sortDirection=DESC&user=0x3a6EFc8104f17068a8B08360518B0618c4e53291)
 type ClosedPosition struct {
-	ProxyWallet     string    `json:"proxyWallet"`
-	Asset           string    `json:"asset"`
-	ConditionID     string    `json:"conditionId"`
-	AvgPrice        float64   `json:"avgPrice"`
-	TotalBought     float64   `json:"totalBought"`
-	RealizedPnl     float64   `json:"realizedPnl"`
-	CurPrice        float64   `json:"curPrice"`
-	Title           string    `json:"title"`
-	Slug            string    `json:"slug"`
-	Icon            string    `json:"icon"`
-	EventSlug       string    `json:"eventSlug"`
-	Outcome         string    `json:"outcome"`
-	OutcomeIndex    int       `json:"outcomeIndex"`
-	OppositeOutcome string    `json:"oppositeOutcome"`
-	OppositeAsset   string    `json:"oppositeAsset"`
-	EndDate         time.Time `json:"endDate"`
-	Timestamp       int64     `json:"timestamp"`
+	ProxyWallet     string  `json:"proxyWallet"`
+	Asset           string  `json:"asset"`
+	ConditionID     string  `json:"conditionId"`
+	AvgPrice        float64 `json:"avgPrice"`
+	TotalBought     float64 `json:"totalBought"`
+	RealizedPnl     float64 `json:"realizedPnl"`
+	CurPrice        float64 `json:"curPrice"`
+	Title           string  `json:"title"`
+	Slug            string  `json:"slug"`
+	Icon            string  `json:"icon"`
+	EventSlug       string  `json:"eventSlug"`
+	Outcome         string  `json:"outcome"`
+	OutcomeIndex    int     `json:"outcomeIndex"`
+	OppositeOutcome string  `json:"oppositeOutcome"`
+	OppositeAsset   string  `json:"oppositeAsset"`
+	EndDate         string  `json:"endDate"`
+	Timestamp       int64   `json:"timestamp"`
 }
 
 // API error format

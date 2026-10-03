@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mouuff/polydictor/pkg/polyapi"
 )
@@ -77,10 +76,6 @@ func TestGetUser_Success(t *testing.T) {
 	if len(res) < 9 {
 		t.Fatalf("expected at least 9 result, got %d", len(res))
 	}
-	endDate, err := time.Parse(time.RFC3339, "2026-04-12T00:00:00Z")
-	if err != nil {
-		t.Fatalf("failed to parse endDate: %v", err)
-	}
 
 	expected := polyapi.ClosedPosition{
 		ProxyWallet:     "0x3a6efc8104f17068a8b08360518b0618c4e53291",
@@ -98,7 +93,7 @@ func TestGetUser_Success(t *testing.T) {
 		OutcomeIndex:    1,
 		OppositeOutcome: "Yes",
 		OppositeAsset:   "24900923535726670038877202156345903436615583586980981289949992422695625868100",
-		EndDate:         endDate,
+		EndDate:         "2026-04-12",
 		Timestamp:       1775754855,
 	}
 
@@ -119,10 +114,6 @@ func TestGetClosedPositions_Success(t *testing.T) {
 	if len(res) < 269 {
 		t.Fatalf("expected at least 269 result, got %d", len(res))
 	}
-	endDate, err := time.Parse(time.RFC3339, "2026-04-30T00:00:00Z")
-	if err != nil {
-		t.Fatalf("failed to parse time: %v", err)
-	}
 
 	expected := polyapi.ClosedPosition{
 		ProxyWallet:     "0x5669c2d70390d821291a6843e587c6500f310f13",
@@ -140,7 +131,7 @@ func TestGetClosedPositions_Success(t *testing.T) {
 		OutcomeIndex:    0,
 		OppositeOutcome: "No",
 		OppositeAsset:   "43306201559293677467902878784200227711843675662189772539825649733291552996303",
-		EndDate:         endDate,
+		EndDate:         "2026-04-30",
 		Timestamp:       1775631405,
 	}
 
@@ -213,7 +204,7 @@ func containsClosedPosition(results []polyapi.ClosedPosition, expected polyapi.C
 		if p.OppositeAsset != expected.OppositeAsset {
 			diffs = append(diffs, fmt.Sprintf("OppositeAsset mismatch: got=%s expected=%s", p.OppositeAsset, expected.OppositeAsset))
 		}
-		if !p.EndDate.Equal(expected.EndDate) {
+		if p.EndDate != expected.EndDate {
 			diffs = append(diffs, fmt.Sprintf("EndDate mismatch: got=%s expected=%s", p.EndDate, expected.EndDate))
 		}
 		if p.Timestamp != expected.Timestamp {
