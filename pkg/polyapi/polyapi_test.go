@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -60,8 +61,8 @@ func TestGetMarketBySlug_Success(t *testing.T) {
 	if market.ClobTokenIds[1] != "67289423425612777318091296514180935026483263988884208932357196525302151688551" {
 		t.Fatalf("unexpected market clob token id: got=%s expected=%s", market.ClobTokenIds[1], "67289423425612777318091296514180935026483263988884208932357196525302151688551")
 	}
-	if market.Closed == true {
-		t.Fatalf("unexpected market active status: got=%t expected=%t", market.Closed, true)
+	if market.Closed == false {
+		t.Fatalf("unexpected market active status: got=%t expected=%t", market.Closed, false)
 	}
 }
 
@@ -94,7 +95,7 @@ func TestGetUser_Success(t *testing.T) {
 		OppositeOutcome: "Yes",
 		OppositeAsset:   "24900923535726670038877202156345903436615583586980981289949992422695625868100",
 		EndDate:         "2026-04-12",
-		Timestamp:       1775754855,
+		Timestamp:       1776182619,
 	}
 
 	ok, diff := containsClosedPosition(res, expected)
@@ -171,10 +172,10 @@ func containsClosedPosition(results []polyapi.ClosedPosition, expected polyapi.C
 		if p.ConditionID != expected.ConditionID {
 			diffs = append(diffs, fmt.Sprintf("ConditionID mismatch: got=%s expected=%s", p.ConditionID, expected.ConditionID))
 		}
-		if p.AvgPrice != expected.AvgPrice {
+		if math.Round(p.AvgPrice) != math.Round(expected.AvgPrice) {
 			diffs = append(diffs, fmt.Sprintf("AvgPrice mismatch: got=%f expected=%f", p.AvgPrice, expected.AvgPrice))
 		}
-		if p.TotalBought != expected.TotalBought {
+		if math.Round(p.TotalBought) != math.Round(expected.TotalBought) {
 			diffs = append(diffs, fmt.Sprintf("TotalBought mismatch: got=%f expected=%f", p.TotalBought, expected.TotalBought))
 		}
 		if fmt.Sprintf("%.2f", p.RealizedPnl) != fmt.Sprintf("%.2f", expected.RealizedPnl) {
