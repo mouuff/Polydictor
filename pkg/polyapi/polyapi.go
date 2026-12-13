@@ -121,7 +121,7 @@ func (c *Polyapi) handleError(resp *http.Response) error {
 
 // https://docs.polymarket.com/api-reference/core/get-top-holders-for-markets?playground=open
 func (c *Polyapi) GetTopHolders(ctx context.Context, market string) (*[]TokenHolderGroup, error) {
-	u, err := url.Parse(c.BaseDataURL + "/v1/holders")
+	u, err := url.Parse(c.BaseDataURL + "/v2/holders")
 	if err != nil {
 		return nil, err
 	}
@@ -187,12 +187,13 @@ func (c *Polyapi) GetMarketBySlug(ctx context.Context, slug string) (*Market, er
 
 // https://docs.polymarket.com/api-reference/core/get-closed-positions-for-a-user
 func (c *Polyapi) GetClosedPositions(ctx context.Context, user string, limit, offset int) ([]ClosedPosition, error) {
-	u, err := url.Parse(c.BaseDataURL + "/v1/closed-positions")
+	u, err := url.Parse(c.BaseDataURL + "/v2/positions")
 	if err != nil {
 		return nil, err
 	}
 
 	q := u.Query()
+	q.Set("status", "CLOSED")
 	q.Set("user", user)
 	q.Set("limit", strconv.Itoa(limit))
 	q.Set("offset", strconv.Itoa(offset))
