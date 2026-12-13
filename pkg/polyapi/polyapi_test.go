@@ -284,26 +284,31 @@ func TestMockGetClosedPositions_Success(t *testing.T) {
 func TestMockGetClosedPositions_APIError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte(`{"error":"required query param 'user' not provided"}`))
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"error": "some API error",
+		})
 	}))
 	defer server.Close()
 
 	client := newTestClient(server)
 
-	_, _, err := client.GetClosedPositions(context.Background(), "", 10, "")
+	_, _, err := client.GetClosedPositions(
+		context.Background(), "test-user", 10, "",
+	)
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
 
 	apiErr, ok := err.(*polyapi.PolyError)
 	if !ok {
-		t.Fatalf("expected APIError, got %T", err)
+		t.Fatalf("expected *polyapi.PolyError, got %T: %v", err, err)
 	}
 
 	if apiErr.Error() == "" {
 		t.Fatal("expected non-empty API error message")
 	}
 }
+
 func TestMockGetAllClosedPositions_Pagination(t *testing.T) {
 	callCount := 0
 

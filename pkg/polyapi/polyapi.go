@@ -3,6 +3,7 @@ package polyapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -17,12 +18,12 @@ type Polyapi struct {
 	HTTPClient   *http.Client
 
 	// Data API limiters
-	dataGeneralLimiter         *rate.Limiter // 1000 / 10s = 100 rps
-	dataClosedPositionsLimiter *rate.Limiter // 150 / 10s = 15 rps
+	dataGeneralLimiter         *rate.Limiter
+	dataClosedPositionsLimiter *rate.Limiter
 
 	// Gamma API limiters
-	gammaGeneralLimiter *rate.Limiter // 4000 / 10s = 400 rps
-	gammaMarketsLimiter *rate.Limiter // 300 / 10s = 30 rps
+	gammaGeneralLimiter *rate.Limiter
+	gammaMarketsLimiter *rate.Limiter
 }
 
 func NewPolyapi() *Polyapi {
@@ -31,22 +32,12 @@ func NewPolyapi() *Polyapi {
 		BaseGammaURL: "https://gamma-api.polymarket.com",
 		HTTPClient:   http.DefaultClient,
 
-		// General API limit is 15,000 req / 10s
-		// But we likely wont hit that because of our calling patterns
-		// We may need to add this in the future if we get throttled.
-
 		// Data API
-		// General: 1,000 req / 10s
-		dataGeneralLimiter: rate.NewLimiter(rate.Limit(90), 100),
-
-		// /closed-positions: 150 req / 10s
+		dataGeneralLimiter:         rate.NewLimiter(rate.Limit(90), 100),
 		dataClosedPositionsLimiter: rate.NewLimiter(rate.Limit(13), 20),
 
 		// Gamma API
-		// General: 4,000 req / 10s
 		gammaGeneralLimiter: rate.NewLimiter(rate.Limit(350), 500),
-
-		// /markets: 300 req / 10s
 		gammaMarketsLimiter: rate.NewLimiter(rate.Limit(25), 50),
 	}
 }
@@ -59,10 +50,7 @@ func (c *Polyapi) doRequest(
 	ctx context.Context,
 	req *http.Request,
 ) (*http.Response, error) {
-
-	limiters := c.limitersFor(req)
-
-	for _, l := range limiters {
+	for _, l := range c.limitersFor(req) {
 		if err := l.Wait(ctx); err != nil {
 			return nil, err
 		}
@@ -76,24 +64,27 @@ func (c *Polyapi) limitersFor(req *http.Request) []*rate.Limiter {
 	path := req.URL.Path
 
 	if strings.Contains(host, "data-api") {
-		if strings.HasSuffix(path, "/closed-positions") {
+		if path == "/v2/positions" &&
+			req.URL.Query().Get("status") == "CLOSED" {
 			return []*rate.Limiter{
 				c.dataClosedPositionsLimiter,
 				c.dataGeneralLimiter,
 			}
 		}
+
 		return []*rate.Limiter{
 			c.dataGeneralLimiter,
 		}
 	}
 
 	if strings.Contains(host, "gamma-api") {
-		if strings.HasSuffix(path, "/markets") {
+		if strings.HasPrefix(path, "/markets") {
 			return []*rate.Limiter{
 				c.gammaMarketsLimiter,
 				c.gammaGeneralLimiter,
 			}
 		}
+
 		return []*rate.Limiter{
 			c.gammaGeneralLimiter,
 		}
@@ -102,16 +93,19 @@ func (c *Polyapi) limitersFor(req *http.Request) []*rate.Limiter {
 	return nil
 }
 
-// handleError tries to parse API error response, otherwise returns generic error with status code
+// handleError tries to parse API error response.
 func (c *Polyapi) handleError(resp *http.Response) error {
 	var apiErr PolyError
-	if err := json.NewDecoder(resp.Body).Decode(&apiErr); err == nil && apiErr.Error() != "" {
+
+	if err := json.NewDecoder(resp.Body).Decode(&apiErr); err == nil &&
+		apiErr.Error() != "" {
 		apiErr.StatusCode = resp.StatusCode
 		return &apiErr
 	}
 
 	apiErr.StatusCode = resp.StatusCode
 	apiErr.Err = ""
+
 	return &apiErr
 }
 
@@ -119,8 +113,12 @@ func (c *Polyapi) handleError(resp *http.Response) error {
 // API methods
 // --------------------
 
-// https://docs.polymarket.com/api-reference/core/get-top-holders-for-markets?playground=open
-func (c *Polyapi) GetTopHolders(ctx context.Context, market string) (*[]TokenHolderGroup, error) {
+// https://docs.polymarket.com/api-reference/markets/get-top-holders-for-markets
+// conditionID is a Polymarket condition ID, NOT a market slug or token ID.
+func (c *Polyapi) GetTopHolders(
+	ctx context.Context,
+	conditionID string,
+) (*[]TokenHolderGroup, error) {
 	u, err := url.Parse(c.BaseDataURL + "/v2/holders")
 	if err != nil {
 		return nil, err
@@ -128,11 +126,16 @@ func (c *Polyapi) GetTopHolders(ctx context.Context, market string) (*[]TokenHol
 
 	q := u.Query()
 	q.Set("limit", "30")
-	q.Set("minBalance", "1")
-	q.Set("market", market)
+	q.Set("min_balance", "1")
+	q.Set("condition", conditionID)
 	u.RawQuery = q.Encode()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		u.String(),
+		nil,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -147,22 +150,46 @@ func (c *Polyapi) GetTopHolders(ctx context.Context, market string) (*[]TokenHol
 		return nil, c.handleError(resp)
 	}
 
-	var tokenHolders []TokenHolderGroup
-	if err := json.NewDecoder(resp.Body).Decode(&tokenHolders); err != nil {
+	var result struct {
+		Data []TokenHolderGroup `json:"data"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
 	}
 
-	return &tokenHolders, nil
+	return &result.Data, nil
 }
 
-// https://gamma-api.polymarket.com/markets/slug/will-the-steam-machine-cost-700-or-more-at-release
-func (c *Polyapi) GetMarketBySlug(ctx context.Context, slug string) (*Market, error) {
-	u, err := url.Parse(c.BaseGammaURL + "/markets/slug/" + slug)
+// Convenience method: resolve slug through Gamma before querying holders.
+func (c *Polyapi) GetTopHoldersBySlug(
+	ctx context.Context,
+	slug string,
+) (*[]TokenHolderGroup, error) {
+	market, err := c.GetMarketBySlug(ctx, slug)
 	if err != nil {
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	return c.GetTopHolders(ctx, market.ConditionId)
+}
+
+// https://gamma-api.polymarket.com/markets/slug/{slug}
+func (c *Polyapi) GetMarketBySlug(
+	ctx context.Context,
+	slug string,
+) (*Market, error) {
+	u, err := url.Parse(c.BaseGammaURL + "/markets/slug/" + url.PathEscape(slug))
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		u.String(),
+		nil,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -192,6 +219,14 @@ func (c *Polyapi) GetClosedPositions(
 	limit int,
 	cursor string,
 ) ([]ClosedPosition, string, error) {
+	if user == "" {
+		return nil, "", fmt.Errorf("user is required")
+	}
+
+	if limit <= 0 {
+		return nil, "", fmt.Errorf("limit must be greater than zero")
+	}
+
 	u, err := url.Parse(c.BaseDataURL + "/v2/positions")
 	if err != nil {
 		return nil, "", err
@@ -210,7 +245,12 @@ func (c *Polyapi) GetClosedPositions(
 
 	u.RawQuery = q.Encode()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		u.String(),
+		nil,
+	)
 	if err != nil {
 		return nil, "", err
 	}
@@ -237,7 +277,12 @@ func (c *Polyapi) GetClosedPositions(
 		return nil, "", err
 	}
 
-	return result.Data, result.Pagination.NextCursor, nil
+	nextCursor := result.Pagination.NextCursor
+	if !result.Pagination.HasMore {
+		nextCursor = ""
+	}
+
+	return result.Data, nextCursor, nil
 }
 
 // Auto-pagination
@@ -266,15 +311,22 @@ func (c *Polyapi) GetAllClosedPositions(
 
 		allPositions = append(allPositions, positions...)
 
-		// Stop if we've reached the requested maximum.
+		// Respect the exact maximum.
 		if maxPositions > 0 && len(allPositions) >= maxPositions {
 			allPositions = allPositions[:maxPositions]
 			break
 		}
 
-		// No more pages.
-		if nextCursor == "" || len(positions) == 0 {
+		if nextCursor == "" {
 			break
+		}
+
+		// Protect against a broken API response returning the same cursor.
+		if nextCursor == cursor {
+			return nil, fmt.Errorf(
+				"pagination cursor did not advance: %s",
+				cursor,
+			)
 		}
 
 		cursor = nextCursor
