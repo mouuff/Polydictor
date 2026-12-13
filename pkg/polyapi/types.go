@@ -42,23 +42,23 @@ type Market struct {
 
 // ClosedPosition as returned by the Data API (https://data-api.polymarket.com/closed-positions?limit=10&sortBy=REALIZEDPNL&sortDirection=DESC&user=0x3a6EFc8104f17068a8B08360518B0618c4e53291)
 type ClosedPosition struct {
-	ProxyWallet     string  `json:"proxyWallet"`
-	Asset           string  `json:"asset"`
-	ConditionID     string  `json:"conditionId"`
-	AvgPrice        float64 `json:"avgPrice"`
-	TotalBought     float64 `json:"totalBought"`
-	RealizedPnl     float64 `json:"realizedPnl"`
-	CurPrice        float64 `json:"curPrice"`
+	ProxyWallet     string  `json:"proxy_wallet"`
+	Asset           string  `json:"token_id"`
+	ConditionID     string  `json:"condition_id"`
+	AvgPrice        float64 `json:"avg_price"`
+	TotalBought     float64 `json:"total_size"`
+	RealizedPnl     float64 `json:"realized_pnl"`
+	CurPrice        float64 `json:"current_price"`
 	Title           string  `json:"title"`
 	Slug            string  `json:"slug"`
 	Icon            string  `json:"icon"`
-	EventSlug       string  `json:"eventSlug"`
+	EventSlug       string  `json:"event_slug"`
 	Outcome         string  `json:"outcome"`
-	OutcomeIndex    int     `json:"outcomeIndex"`
-	OppositeOutcome string  `json:"oppositeOutcome"`
-	OppositeAsset   string  `json:"oppositeAsset"`
-	EndDate         string  `json:"endDate"`
-	Timestamp       int64   `json:"timestamp"`
+	OutcomeIndex    int     `json:"outcome_index"`
+	OppositeOutcome string  `json:"opposite_outcome"`
+	OppositeAsset   string  `json:"opposite_token_id"`
+	EndDate         string  `json:"end_date"`
+	Timestamp       int64   `json:"last_event_at"`
 }
 
 // API error format

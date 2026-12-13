@@ -185,71 +185,99 @@ func (c *Polyapi) GetMarketBySlug(ctx context.Context, slug string) (*Market, er
 	return &market, nil
 }
 
-// https://docs.polymarket.com/api-reference/core/get-closed-positions-for-a-user
-func (c *Polyapi) GetClosedPositions(ctx context.Context, user string, limit, offset int) ([]ClosedPosition, error) {
+// https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+func (c *Polyapi) GetClosedPositions(
+	ctx context.Context,
+	user string,
+	limit int,
+	cursor string,
+) ([]ClosedPosition, string, error) {
 	u, err := url.Parse(c.BaseDataURL + "/v2/positions")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	q := u.Query()
 	q.Set("status", "CLOSED")
 	q.Set("user", user)
 	q.Set("limit", strconv.Itoa(limit))
-	q.Set("offset", strconv.Itoa(offset))
-	q.Set("sortBy", "TIMESTAMP")
-	q.Set("sortDirection", "DESC")
+	q.Set("sort_by", "TIMESTAMP")
+	q.Set("sort_direction", "DESC")
+
+	if cursor != "" {
+		q.Set("cursor", cursor)
+	}
+
 	u.RawQuery = q.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	resp, err := c.doRequest(ctx, req)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, c.handleError(resp)
+		return nil, "", c.handleError(resp)
 	}
 
-	var positions []ClosedPosition
-	if err := json.NewDecoder(resp.Body).Decode(&positions); err != nil {
-		return nil, err
+	var result struct {
+		Data       []ClosedPosition `json:"data"`
+		Pagination struct {
+			HasMore    bool   `json:"has_more"`
+			NextCursor string `json:"next_cursor"`
+		} `json:"pagination"`
 	}
 
-	return positions, nil
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, "", err
+	}
+
+	return result.Data, result.Pagination.NextCursor, nil
 }
 
 // Auto-pagination
-func (c *Polyapi) GetAllClosedPositions(ctx context.Context, user string, maxPositions int) ([]ClosedPosition, error) {
+func (c *Polyapi) GetAllClosedPositions(
+	ctx context.Context,
+	user string,
+	maxPositions int,
+) ([]ClosedPosition, error) {
 	const limit = 50
 
 	var (
 		allPositions []ClosedPosition
-		offset       = 0
+		cursor       string
 	)
 
 	for {
-		positions, err := c.GetClosedPositions(ctx, user, limit, offset)
+		positions, nextCursor, err := c.GetClosedPositions(
+			ctx,
+			user,
+			limit,
+			cursor,
+		)
 		if err != nil {
 			return nil, err
 		}
 
 		allPositions = append(allPositions, positions...)
 
-		if len(positions) < limit {
+		// Stop if we've reached the requested maximum.
+		if maxPositions > 0 && len(allPositions) >= maxPositions {
+			allPositions = allPositions[:maxPositions]
 			break
 		}
 
-		offset += limit
-
-		if maxPositions != 0 && offset > maxPositions {
+		// No more pages.
+		if nextCursor == "" || len(positions) == 0 {
 			break
 		}
+
+		cursor = nextCursor
 	}
 
 	return allPositions, nil

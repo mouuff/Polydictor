@@ -150,8 +150,8 @@ func TestGetClosedPositions_MaxPosition_Success(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(res) != 100 {
-		t.Fatalf("expected at least 100 result, got %d", len(res))
+	if len(res) != 99 {
+		t.Fatalf("expected at least 99 result, got %d", len(res))
 	}
 }
 
@@ -221,6 +221,7 @@ func containsClosedPosition(results []polyapi.ClosedPosition, expected polyapi.C
 
 	return false, fmt.Sprintf("no position found with slug=%s", expected.Slug)
 }
+
 func TestMockGetClosedPositions_Success(t *testing.T) {
 	mockPositions := []polyapi.ClosedPosition{
 		{
@@ -231,20 +232,38 @@ func TestMockGetClosedPositions_Success(t *testing.T) {
 	}
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// verify query params
 		q := r.URL.Query()
+
 		if q.Get("user") != "test-user" {
 			t.Fatalf("expected user=test-user, got %s", q.Get("user"))
 		}
 
+		if q.Get("status") != "CLOSED" {
+			t.Fatalf("expected status=CLOSED, got %s", q.Get("status"))
+		}
+
+		if q.Get("sort_by") != "TIMESTAMP" {
+			t.Fatalf("expected sort_by=TIMESTAMP, got %s", q.Get("sort_by"))
+		}
+
+		response := map[string]interface{}{
+			"data": mockPositions,
+			"pagination": map[string]interface{}{
+				"has_more":    true,
+				"next_cursor": "cursor-123",
+			},
+		}
+
 		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(mockPositions)
+		_ = json.NewEncoder(w).Encode(response)
 	}))
 	defer server.Close()
 
 	client := newTestClient(server)
 
-	res, err := client.GetClosedPositions(context.Background(), "test-user", 10, 0)
+	res, nextCursor, err := client.GetClosedPositions(
+		context.Background(), "test-user", 10, "",
+	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -255,6 +274,10 @@ func TestMockGetClosedPositions_Success(t *testing.T) {
 
 	if res[0].Asset != "abc" {
 		t.Fatalf("unexpected asset: %s", res[0].Asset)
+	}
+
+	if nextCursor != "cursor-123" {
+		t.Fatalf("unexpected cursor: %s", nextCursor)
 	}
 }
 
@@ -267,7 +290,7 @@ func TestMockGetClosedPositions_APIError(t *testing.T) {
 
 	client := newTestClient(server)
 
-	_, err := client.GetClosedPositions(context.Background(), "", 10, 0)
+	_, _, err := client.GetClosedPositions(context.Background(), "", 10, "")
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -281,7 +304,6 @@ func TestMockGetClosedPositions_APIError(t *testing.T) {
 		t.Fatal("expected non-empty API error message")
 	}
 }
-
 func TestMockGetAllClosedPositions_Pagination(t *testing.T) {
 	callCount := 0
 
@@ -289,26 +311,46 @@ func TestMockGetAllClosedPositions_Pagination(t *testing.T) {
 		callCount++
 
 		q := r.URL.Query()
+		cursor := q.Get("cursor")
 
-		// simulate 2 pages:
-		// first page = 50 items
-		// second page = 20 items (stop condition)
-		var data []polyapi.ClosedPosition
+		var (
+			data       []polyapi.ClosedPosition
+			nextCursor string
+			hasMore    bool
+		)
 
-		if q.Get("offset") == "0" {
+		switch cursor {
+		case "":
 			data = make([]polyapi.ClosedPosition, 50)
-		} else {
+			nextCursor = "cursor-page-2"
+			hasMore = true
+
+		case "cursor-page-2":
 			data = make([]polyapi.ClosedPosition, 20)
+			hasMore = false
+
+		default:
+			t.Fatalf("unexpected cursor: %s", cursor)
+		}
+
+		response := map[string]interface{}{
+			"data": data,
+			"pagination": map[string]interface{}{
+				"has_more":    hasMore,
+				"next_cursor": nextCursor,
+			},
 		}
 
 		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(data)
+		_ = json.NewEncoder(w).Encode(response)
 	}))
 	defer server.Close()
 
 	client := newTestClient(server)
 
-	res, err := client.GetAllClosedPositions(context.Background(), "test-user", 0)
+	res, err := client.GetAllClosedPositions(
+		context.Background(), "test-user", 0,
+	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -331,7 +373,7 @@ func TestMockGetClosedPositions_InvalidJSON(t *testing.T) {
 
 	client := newTestClient(server)
 
-	_, err := client.GetClosedPositions(context.Background(), "test-user", 10, 0)
+	_, _, err := client.GetClosedPositions(context.Background(), "test-user", 10, "")
 	if err == nil {
 		t.Fatal("expected JSON error, got nil")
 	}
