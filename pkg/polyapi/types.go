@@ -1,23 +1,36 @@
 package polyapi
 
+import "errors"
+
+var ErrProtocolContract = errors.New("user is a protocol contract address")
+
 // TokenHolders as returned by the Data API (https://data-api.polymarket.com/holders?limit=20&minBalance=1&market=0xfc613d67a16f3a9a10b63baa0f48cee855d49310b33643112e43f769d68b80a5)
 type TokenHolderGroup struct {
-	Token   string   `json:"token"`
+	Token   string   `json:"token_id"`
 	Holders []Holder `json:"holders"`
 }
 
 type Holder struct {
-	ProxyWallet           string  `json:"proxyWallet"`
+	ProxyWallet           string  `json:"proxy_wallet"`
 	Bio                   string  `json:"bio"`
-	Asset                 string  `json:"asset"`
+	Asset                 string  `json:"token_id"`
 	Pseudonym             string  `json:"pseudonym"`
 	Amount                float64 `json:"amount"`
-	DisplayUsernamePublic bool    `json:"displayUsernamePublic"`
-	OutcomeIndex          int     `json:"outcomeIndex"`
+	DisplayUsernamePublic bool    `json:"display_username_public"`
+	OutcomeIndex          int     `json:"outcome_index"`
 	Name                  string  `json:"name"`
-	ProfileImage          string  `json:"profileImage"`
-	ProfileImageOptimized string  `json:"profileImageOptimized"`
+	ProfileImage          string  `json:"profile_image"`
+	ProfileImageOptimized string  `json:"profile_image_optimized"`
 	Verified              bool    `json:"verified"`
+
+	// Available when include_pnl=true
+	AvgPrice      float64 `json:"avg_price"`
+	CurrentPrice  float64 `json:"current_price"`
+	CurrentValue  float64 `json:"current_value"`
+	EntryCostUSDC float64 `json:"entry_cost_usdc"`
+	RealizedPnl   float64 `json:"realized_pnl"`
+	UnrealizedPnl float64 `json:"unrealized_pnl"`
+	TotalPnl      float64 `json:"total_pnl"`
 }
 
 // Market as returned by the Gamma API (https://gamma-api.polymarket.com/markets/slug/will-the-steam-machine-cost-700-or-more-at-release)

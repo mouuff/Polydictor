@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/mouuff/polydictor/pkg/polyapi"
@@ -157,6 +158,9 @@ func (o *Analyzer) GetScoredUsers(holders []polyapi.Holder) ([]*ScoredUser, erro
 
 		entry, err := o.GetScoredUser(holder.ProxyWallet, holder.Name)
 		if err != nil {
+			if strings.Contains(err.Error(), polyapi.ErrProtocolContract.Error()) {
+				continue
+			}
 			return nil, fmt.Errorf("failed to get scored user for wallet %s: %w", holder.ProxyWallet, err)
 		}
 
